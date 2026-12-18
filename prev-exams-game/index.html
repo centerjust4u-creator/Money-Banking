@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wall Street Runner — All Exams Arcade</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Font: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #4f46e5 0%, #9333ea 45%, #ec4899 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      margin: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 1.25rem;
+    }
+    .arcade-btn {
+      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .arcade-btn:hover {
+      filter: brightness(1.06);
+    }
+    .arcade-btn:active {
+      transform: translateY(3px) scale(0.97);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .shake {
+      animation: shake 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5">
+
+  <div class="w-full max-w-2xl mx-auto flex flex-col gap-3">
+
+    <!-- Top Colorful Header -->
+    <header class="glass-card flex items-center justify-between rounded-2xl px-4 py-2.5 shadow-xl">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-500 flex items-center justify-center text-slate-900 font-black text-xl shadow-lg">
+          $
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight drop-shadow">Wall Street Runner</h1>
+          <p id="activeExamBadge" class="text-[11px] text-amber-200 font-extrabold uppercase tracking-wide">ALL EXAMS ARCADE</p>
+        </div>
+      </div>
+
+      <!-- Live HUD Stats -->
+      <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-extrabold">
+        <div id="livesDisplay" class="flex items-center gap-0.5 text-base tracking-tighter" title="Lives">❤️❤️❤️</div>
+        <div class="bg-white/20 border border-white/30 px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
+          <span class="text-amber-300">🔥</span>
+          <span id="streakDisplay">0</span>
+        </div>
+        <div class="bg-white/20 border border-white/30 px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
+          <span class="text-yellow-300">★</span>
+          <span id="scoreDisplay">0</span>
+        </div>
+        <button id="menuBtn" class="hidden p-1.5 px-2.5 rounded-xl bg-white/20 border border-white/30 hover:bg-white/30 transition cursor-pointer text-xs font-bold" title="Change Exam">
+          ☰
+        </button>
+        <button id="soundToggle" class="p-1.5 rounded-xl bg-white/20 border border-white/30 hover:bg-white/30 transition cursor-pointer" title="Toggle Sound">
+          <span id="soundIcon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Statement Banner (Above Canvas) -->
+    <div id="statementBanner" class="glass-card rounded-2xl px-4 py-3 text-center shadow-xl min-h-[78px] flex flex-col justify-center">
+      <div class="text-[10px] font-black uppercase tracking-widest text-amber-200 mb-1" id="waveLabel">
+        SELECT AN EXAM YEAR TO PLAY
+      </div>
+      <p id="statementText" class="text-xs sm:text-sm md:text-base font-extrabold text-white leading-snug drop-shadow-sm">
+        Pick your exam below and run through the <span class="text-emerald-300">TRUE</span> or <span class="text-rose-300">FALSE</span> gate!
+      </p>
+    </div>
+
+    <!-- Canvas Arena Wrapper -->
+    <div id="canvasWrapper" class="relative w-full h-[390px] sm:h-[440px] rounded-2xl border-4 border-white/30 shadow-2xl overflow-hidden bg-indigo-950">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- EXAM SELECTOR OVERLAY -->
+      <div id="menuOverlay" class="absolute inset-0 bg-gradient-to-b from-indigo-900/90 via-purple-900/90 to-fuchsia-900/90 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-10 overflow-y-auto">
+        <div class="text-4xl mb-1">🎮✨</div>
+        <h2 class="text-xl sm:text-2xl font-black text-white mb-1 drop-shadow">CHOOSE YOUR EXAM</h2>
+        <p class="text-[11px] sm:text-xs text-purple-100 mb-4">
+          Use <kbd class="px-1.5 py-0.5 bg-white/20 border border-white/30 rounded text-[10px]">←</kbd> <kbd class="px-1.5 py-0.5 bg-white/20 border border-white/30 rounded text-[10px]">→</kbd>, swipe, or tap buttons to dodge!
+        </p>
+
+        <div id="examGrid" class="grid grid-cols-2 gap-2.5 w-full max-w-md">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- END / GAME OVER OVERLAY -->
+      <div id="endOverlay" class="hidden absolute inset-0 bg-gradient-to-b from-indigo-950/90 via-purple-950/90 to-pink-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-10">
+        <div id="endEmoji" class="text-5xl mb-2">🏆</div>
+        <h2 id="endTitle" class="text-2xl sm:text-3xl font-black text-white mb-1 drop-shadow">Stage Complete!</h2>
+        <p id="endSubtitle" class="text-xs sm:text-sm text-purple-100 mb-5">Awesome run!</p>
+
+        <div class="grid grid-cols-3 gap-2.5 w-full max-w-xs mb-6">
+          <div class="bg-white/15 border border-white/25 rounded-2xl p-2.5">
+            <div id="finalScore" class="text-xl font-black text-amber-300">0</div>
+            <div class="text-[10px] text-purple-100 uppercase font-bold">Points</div>
+          </div>
+          <div class="bg-white/15 border border-white/25 rounded-2xl p-2.5">
+            <div id="finalCorrect" class="text-xl font-black text-emerald-300">0/0</div>
+            <div class="text-[10px] text-purple-100 uppercase font-bold">Hits</div>
+          </div>
+          <div class="bg-white/15 border border-white/25 rounded-2xl p-2.5">
+            <div id="finalStreak" class="text-xl font-black text-cyan-300">0</div>
+            <div class="text-[10px] text-purple-100 uppercase font-bold">Best Combo</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button id="restartBtn" class="arcade-btn px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-black text-sm sm:text-base shadow-xl border-b-4 border-emerald-700 cursor-pointer">
+            PLAY AGAIN ↻
+          </button>
+          <button id="backToMenuBtn" class="arcade-btn px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 font-black text-sm sm:text-base shadow-xl border-b-4 border-orange-700 cursor-pointer">
+            ALL EXAMS ☰
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- External Arcade Controls (Below Canvas) -->
+    <div class="grid grid-cols-2 gap-3">
+      <button id="moveLeftBtn" class="arcade-btn py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-teal-500 text-slate-950 font-black text-base sm:text-lg shadow-xl border-b-4 border-teal-800 flex items-center justify-center gap-2 cursor-pointer">
+        <span>←</span> <span>TRUE</span>
+      </button>
+      <button id="moveRightBtn" class="arcade-btn py-4 rounded-2xl bg-gradient-to-b from-rose-400 to-pink-600 text-white font-black text-base sm:text-lg shadow-xl border-b-4 border-rose-900 flex items-center justify-center gap-2 cursor-pointer">
+        <span>FALSE</span> <span>→</span>
+      </button>
+    </div>
+
+    <p class="text-center text-[11px] text-white/80 font-semibold">
+      Money &amp; Banking — Complete True/False Question Bank (2022–2026)
+    </p>
+  </div>
+
+  <script>
+    // Complete True/False Question Banks divided by Exam Year
+    const examBanks = {
+      "2026": {
+        label: "Exam 2026",
+        color: "from-emerald-400 to-teal-500",
+        border: "border-emerald-700",
+        icon: "🚀",
+        questions: [
+          { statement: "A major disruption in financial markets characterized by sharp declines in asset prices and firm failures is called a fiscal imbalance.", answer: false },
+          { statement: "Financial crises in advanced economies might start from a currency crisis.", answer: false },
+          { statement: "Severe fiscal imbalances can directly trigger a currency crisis since the government may stop printing money.", answer: false },
+          { statement: "Financial crises in developing countries generally develop along two basic paths: stock market declines and unanticipated declines in the value of the domestic currency.", answer: false },
+          { statement: "Income is the total collection of pieces of property that serve to store value.", answer: false },
+          { statement: "The reduction in transactions costs per dollar of investment as the size of transactions increases is diversification.", answer: false },
+          { statement: "A borrower who takes out a loan usually has better information about the potential returns and risk than the lender does. This inequality of information is called adverse selection.", answer: false },
+          { statement: "The problem created by asymmetric information before the transaction occurs is called free riding, while after the transaction it is called moral hazard.", answer: false },
+          { statement: "Two key factors trigger speculative attacks leading to currency crises in emerging market countries are the deterioration in bank balance sheets and severe fiscal imbalances.", answer: true }
+        ]
+      },
+      "2025_new": {
+        label: "Exam 2025 (لائحة جديدة)",
+        color: "from-cyan-400 to-blue-500",
+        border: "border-blue-700",
+        icon: "💎",
+        questions: [
+          { statement: "A major disruption in financial markets characterized by sharp declines in asset prices and firm failures is called a fiscal imbalance.", answer: false },
+          { statement: "Financial crises in advanced economies might start from a currency crisis.", answer: false },
+          { statement: "Severe fiscal imbalances can directly trigger a currency crisis since the government may stop printing money.", answer: false },
+          { statement: "Financial crises in developing countries generally develop along two basic paths: stock market declines and unanticipated declines in the value of the domestic currency.", answer: false },
+          { statement: "Income is the total collection of pieces of property that serve to store value.", answer: false },
+          { statement: "The reduction in transactions costs per dollar of investment as the size of transactions increases is diversification.", answer: false },
+          { statement: "A borrower who takes out a loan usually has better information about the potential returns and risk than the lender does. This inequality of information is called adverse selection.", answer: false },
+          { statement: "The problem created by asymmetric information before the transaction occurs is called free riding, while after the transaction it is called moral hazard.", answer: false },
+          { statement: "Two key factors trigger speculative attacks leading to currency crises in emerging market countries are the deterioration in bank balance sheets and severe fiscal imbalances.", answer: true }
+        ]
+      },
+      "2025_old": {
+        label: "Exam 2025 (لائحة قديمة)",
+        color: "from-amber-300 to-orange-500",
+        border: "border-orange-700",
+        icon: "🔥",
+        questions: [
+          { statement: "Income is the total collection of pieces of property that serve to store value.", answer: false },
+          { statement: "If maturity term of an asset is less than a year, it is a long-term asset.", answer: false },
+          { statement: "Common stock is a contractual agreement by the borrower to pay the holder the principal payments at the maturity date and interest payments at regular intervals.", answer: false },
+          { statement: "Secondary market is the financial market in which new issues of security are sold to initial buyers.", answer: false },
+          { statement: "Corporate bonds are considered long-term securities as they have no maturity date.", answer: false },
+          { statement: "Capital market is the financial market in which only short-term debt instruments are traded.", answer: false },
+          { statement: "Moral hazard is the problem created by asymmetric information before the transaction occurs.", answer: false },
+          { statement: "Moral hazard refers to the risk that the borrower might engage in activities that are undesirable from the point of view of the lender.", answer: true },
+          { statement: "Monetary policy is the management of the money supply and interest rates.", answer: true },
+          { statement: "When you make a deposit at a bank, this is considered direct finance.", answer: false }
+        ]
+      },
+      "2024": {
+        label: "Exam 2024",
+        color: "from-pink-400 to-rose-500",
+        border: "border-rose-700",
+        icon: "🌟",
+        questions: [
+          { statement: "Economists consider the simple interest rate to be the most accurate measure of interest rates.", answer: false },
+          { statement: "Income is the total collection of pieces of property that serve to store value.", answer: false },
+          { statement: "Financial markets transfer funds from economic players who have surplus funds to those that have a shortage of funds.", answer: true },
+          { statement: "If maturity term of an asset is less than a year, it is a short-term asset.", answer: true },
+          { statement: "Common stock is a contractual agreement by the borrower to pay the holder the principal payments at the maturity date and interest payments at regular intervals.", answer: false },
+          { statement: "Secondary market is the financial market in which new issues of security are sold to initial buyers.", answer: false },
+          { statement: "The reduction in transactions costs per dollar of investment as the size of transactions increases is economies of scale.", answer: true },
+          { statement: "Secondary market makes financial instrument more liquid.", answer: true },
+          { statement: "Corporate bonds are considered long-term securities as they have no maturity date.", answer: false },
+          { statement: "Money market securities are safer because they have smaller fluctuations in prices than longer term securities.", answer: true },
+          { statement: "Mortgages are loans to households or firms to purchase land, housing, or other real structures in which the structure or land itself serves as collateral for the loans.", answer: true },
+          { statement: "Transaction cost is the time and money spent in carrying out financial transactions.", answer: true },
+          { statement: "Financial intermediaries promote risk sharing by allowing individuals to diversify risk by investing in a portfolio of assets whose returns are not always moving together.", answer: true },
+          { statement: "Adverse selection is the problem created by asymmetric information before the transaction occurs.", answer: true },
+          { statement: "Moral hazard refers to the risk that the borrower might engage in activities that are undesirable from the point of view of the lender.", answer: true },
+          { statement: "When a person makes a deposit at a bank, this is considered indirect finance.", answer: true },
+          { statement: "When I purchase a bond, I own a portion of a corporation that issued the bond and have the right to vote on issues important to the corporation and to elect its directors.", answer: false },
+          { statement: "A liquid asset is an asset that can easily and quickly be sold to raise cash.", answer: true },
+          { statement: "Smaller businesses almost always raise funds by issuing marketable securities.", answer: false },
+          { statement: "Financial intermediaries can achieve economies of scope by lowering the cost of information production for each service by applying one information resource to many different services.", answer: true }
+        ]
+      },
+      "2023": {
+        label: "Exam 2023",
+        color: "from-violet-400 to-purple-500",
+        border: "border-purple-800",
+        icon: "⚡",
+        questions: [
+          { statement: "Economists consider the simple interest rate to be the most accurate measure of interest rates.", answer: false },
+          { statement: "Income is the total collection of pieces of property that serve to store value.", answer: false },
+          { statement: "Financial markets transfer funds from economic players who have surplus funds to those that have a shortage of funds.", answer: true },
+          { statement: "If maturity term of an asset is less than a year, it is a long-term asset.", answer: false },
+          { statement: "Common stock is a contractual agreement by the borrower to pay the holder the principal payments at the maturity date and interest payments at regular intervals.", answer: false },
+          { statement: "Primary market is the financial market in which new issues of security are sold to initial buyers.", answer: true },
+          { statement: "The reduction in transactions costs per dollar of investment as the size of transactions increases is economies of scale.", answer: true },
+          { statement: "Secondary market makes financial instrument more liquid.", answer: true },
+          { statement: "Corporate bonds are considered long-term securities as they have no maturity date.", answer: false },
+          { statement: "Money market securities are safer because they have smaller fluctuations in prices than longer term securities.", answer: true },
+          { statement: "Mortgages are loans to households or firms to purchase land, housing, or other real structures in which the structure or land itself serves as collateral for the loans.", answer: true },
+          { statement: "Transaction cost is the time and money spent in carrying out financial transactions.", answer: true },
+          { statement: "Financial intermediaries promote risk sharing by allowing individuals to diversify risk by investing in a portfolio of assets whose returns are not always moving together.", answer: true },
+          { statement: "Adverse selection is the problem created by asymmetric information before the transaction occurs.", answer: true },
+          { statement: "Moral hazard refers to the risk that the borrower might engage in activities that are undesirable from the point of view of the lender.", answer: true },
+          { statement: "When you make a deposit at a bank, this is considered direct finance.", answer: false },
+          { statement: "When I purchase a bond, I own a portion of a corporation that issued the bond and have the right to vote on issues important to the corporation and to elect its directors.", answer: false },
+          { statement: "A liquid asset is an asset that can easily and quickly be sold to raise cash.", answer: true },
+          { statement: "With an interest rate of 6 percent, the present value of $100 next year is approximately $94.", answer: true },
+          { statement: "Smaller businesses almost always raise funds by issuing marketable securities.", answer: false }
+        ]
+      },
+      "2022": {
+        label: "Exam 2022",
+        color: "from-lime-400 to-green-500",
+        border: "border-green-700",
+        icon: "🎯",
+        questions: [
+          { statement: "An important financial institution that assists in the initial sale of securities in the primary market is mutual funds.", answer: false },
+          { statement: "Secondary market makes financial instrument more liquid.", answer: true },
+          { statement: "Stocks are considered long-term securities as they have no maturity date.", answer: true },
+          { statement: "The problem created by asymmetric information before the transaction occurs is called adverse selection, while the problem created after the transaction occurs is called moral hazard.", answer: true },
+          { statement: "Collateral system is efficient and effective in developing countries.", answer: false },
+          { statement: "High interest rates might cause a corporation to postpone building a new plant that would provide more jobs.", answer: true },
+          { statement: "An increase in interest rates would encourage saving because more can be earned in interest income.", answer: true },
+          { statement: "Two key factors trigger speculative attacks leading to currency crises in emerging market countries are the deterioration in bank balance sheets and severe fiscal imbalances.", answer: true },
+          { statement: "Money market securities are safer because they have smaller fluctuations in prices than longer term securities.", answer: true },
+          { statement: "Mortgages are loans to households or firms to purchase land, housing, or other real structures in which the structure or land itself serves as collateral for the loans.", answer: true },
+          { statement: "Financial markets transfer funds from economic players who have surplus funds to those that have a shortage of funds.", answer: true },
+          { statement: "If maturity term of an asset is less than a year, it is a long-term asset.", answer: false },
+          { statement: "Common stock is a contractual agreement by the borrower to pay the holder the principal payments at the maturity date and interest payments at regular intervals.", answer: false },
+          { statement: "Secondary market is the financial market in which new issues of security are sold to initial buyers.", answer: false },
+          { statement: "A major disruption in financial markets characterized by sharp declines in asset prices and firm failures is called a fiscal imbalance.", answer: false },
+          { statement: "Financial crises in developing countries generally develop along severe fiscal imbalances, mismanagement of financial liberalization, and globalization.", answer: true },
+          { statement: "Wealth is the total collection of pieces of property that serve to store value.", answer: true },
+          { statement: "The reduction in transactions costs per dollar of investment as the size of transactions increases is diversification.", answer: false },
+          { statement: "Financial crises in advanced economies might start from a currency crisis.", answer: false },
+          { statement: "Severe fiscal imbalances can directly trigger a currency crisis since the government may stop printing money.", answer: false }
+        ]
+      }
+    };
+
+    // DOM References
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const canvasWrapper = document.getElementById("canvasWrapper");
+
+    const menuOverlay = document.getElementById("menuOverlay");
+    const endOverlay = document.getElementById("endOverlay");
+    const examGrid = document.getElementById("examGrid");
+    const restartBtn = document.getElementById("restartBtn");
+    const backToMenuBtn = document.getElementById("backToMenuBtn");
+    const menuBtn = document.getElementById("menuBtn");
+    const moveLeftBtn = document.getElementById("moveLeftBtn");
+    const moveRightBtn = document.getElementById("moveRightBtn");
+    const soundToggle = document.getElementById("soundToggle");
+    const soundIcon = document.getElementById("soundIcon");
+
+    const activeExamBadge = document.getElementById("activeExamBadge");
+    const livesDisplay = document.getElementById("livesDisplay");
+    const streakDisplay = document.getElementById("streakDisplay");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const waveLabel = document.getElementById("waveLabel");
+    const statementText = document.getElementById("statementText");
+
+    const endEmoji = document.getElementById("endEmoji");
+    const endTitle = document.getElementById("endTitle");
+    const endSubtitle = document.getElementById("endSubtitle");
+    const finalScore = document.getElementById("finalScore");
+    const finalCorrect = document.getElementById("finalCorrect");
+    const finalStreak = document.getElementById("finalStreak");
+
+    // Game State
+    let width = 0;
+    let height = 0;
+    let gameRunning = false;
+    let animFrameId = null;
+
+    let selectedExamKey = "2026";
+    let activeQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let lives = 3;
+
+    // Player Lane: 0 = TRUE (Left), 1 = FALSE (Right)
+    let targetLane = 0;
+    let playerX = 0;
+    let playerY = 0;
+    let roadOffset = 0;
+    let gateY = -120;
+    let gateSpeed = 0.62; // Relaxed reading speed
+    let gateResolved = false;
+
+    // Visual Juice
+    let particles = [];
+    let floatingTexts = [];
+    let soundEnabled = true;
+    let synth = null;
+    let lastTime = 0;
+
+    // Explicit order from latest to oldest exam year
+    const examOrder = ["2026", "2025_new", "2025_old", "2024", "2023", "2022"];
+
+    // Populate Exam Selection Buttons
+    function renderExamMenu() {
+      examGrid.innerHTML = "";
+      examOrder.forEach((key) => {
+        const bank = examBanks[key];
+        const btn = document.createElement("button");
+        btn.className = `arcade-btn p-3 rounded-2xl bg-gradient-to-br ${bank.color} border-b-4 ${bank.border} text-slate-950 shadow-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer`;
+        btn.innerHTML = `
+          <span class="text-xl">${bank.icon}</span>
+          <span class="text-xs sm:text-sm font-black leading-tight">${bank.label}</span>
+          <span class="text-[10px] font-bold opacity-80">${bank.questions.length} Gates</span>
+        `;
+        btn.addEventListener("click", () => startExam(key));
+        examGrid.appendChild(btn);
+      });
+    }
+
+    function initAudio() {
+      if (!synth && typeof Tone !== "undefined") {
+        synth = new Tone.Synth().toDestination();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (Tone.context.state !== "running") {
+          Tone.start();
+        }
+        const now = Tone.now();
+        if (type === "move") {
+          synth.triggerAttackRelease("G4", "32n", now);
+        } else if (type === "correct") {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "8n", now + 0.08);
+          synth.triggerAttackRelease("G5", "8n", now + 0.16);
+        } else if (type === "wrong") {
+          synth.triggerAttackRelease("A3", "8n", now);
+          synth.triggerAttackRelease("F3", "6n", now + 0.12);
+        } else if (type === "finish") {
+          synth.triggerAttackRelease("C5", "8n", now);
+          synth.triggerAttackRelease("E5", "8n", now + 0.1);
+          synth.triggerAttackRelease("G5", "8n", now + 0.2);
+          synth.triggerAttackRelease("C6", "4n", now + 0.3);
+        }
+      } catch (e) {
+        // Ignore audio errors if blocked
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      playerY = height - 72;
+      if (!gameRunning) {
+        playerX = getLaneCenterX(targetLane);
+        drawScene();
+      }
+    }
+
+    function getLaneCenterX(lane) {
+      return lane === 0 ? width * 0.27 : width * 0.73;
+    }
+
+    function spawnParticles(x, y, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.8 + Math.random() * 5.2;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          life: 1,
+          size: 3 + Math.random() * 4.5,
+          color
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 1 });
+    }
+
+    function updateHud() {
+      livesDisplay.textContent = lives > 0 ? "❤️".repeat(lives) : "🖤";
+      streakDisplay.textContent = streak;
+      scoreDisplay.textContent = score;
+    }
+
+    function loadQuestionHUD() {
+      const q = activeQuestions[currentIndex];
+      const bank = examBanks[selectedExamKey];
+      waveLabel.textContent = `${bank.label.toUpperCase()} • GATE ${currentIndex + 1} OF ${activeQuestions.length}`;
+      statementText.textContent = q.statement;
+    }
+
+    function showMenu() {
+      gameRunning = false;
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      endOverlay.classList.add("hidden");
+      menuOverlay.classList.remove("hidden");
+      menuBtn.classList.add("hidden");
+      activeExamBadge.textContent = "ALL EXAMS ARCADE";
+      waveLabel.textContent = "SELECT AN EXAM YEAR TO PLAY";
+      statementText.innerHTML = 'Pick your exam below and run through the <span class="text-emerald-300">TRUE</span> or <span class="text-rose-300">FALSE</span> gate!';
+      drawScene();
+    }
+
+    function startExam(key) {
+      selectedExamKey = key;
+      const bank = examBanks[key];
+      activeQuestions = [...bank.questions];
+      currentIndex = 0;
+      score = 0;
+      correctCount = 0;
+      streak = 0;
+      bestStreak = 0;
+      lives = 3;
+      targetLane = 0;
+      playerX = getLaneCenterX(0);
+      gateY = -120;
+      gateSpeed = 0.62;
+      gateResolved = false;
+      particles = [];
+      floatingTexts = [];
+      gameRunning = true;
+
+      activeExamBadge.textContent = bank.label.toUpperCase();
+      menuOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+      menuBtn.classList.remove("hidden");
+
+      updateHud();
+      loadQuestionHUD();
+
+      lastTime = performance.now();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGame(won) {
+      gameRunning = false;
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      const bank = examBanks[selectedExamKey];
+      const pct = Math.round((correctCount / activeQuestions.length) * 100);
+      finalScore.textContent = score;
+      finalCorrect.textContent = `${correctCount}/${activeQuestions.length}`;
+      finalStreak.textContent = bestStreak;
+
+      if (won && pct >= 80) {
+        endEmoji.textContent = "🏆";
+        endTitle.textContent = "Victory!";
+        endSubtitle.textContent = `You crushed ${bank.label} with ${pct}% accuracy!`;
+      } else if (won) {
+        endEmoji.textContent = "🎉";
+        endTitle.textContent = "Run Complete!";
+        endSubtitle.textContent = `Nice job clearing ${bank.label}!`;
+      } else {
+        endEmoji.textContent = "💥";
+        endTitle.textContent = "Game Over!";
+        endSubtitle.textContent = `Out of lives on ${bank.label} — try again!`;
+      }
+
+      waveLabel.textContent = `${bank.label.toUpperCase()} FINISHED`;
+      statementText.textContent = won ? "All gates cleared! Pick another exam or replay." : "Hit Play Again to beat your high score.";
+      endOverlay.classList.remove("hidden");
+      playSound("finish");
+    }
+
+    function setLane(lane) {
+      if (!gameRunning) return;
+      if (targetLane !== lane) {
+        targetLane = lane;
+        playSound("move");
+      }
+    }
+
+    function resolveGateCollision() {
+      gateResolved = true;
+      const q = activeQuestions[currentIndex];
+      const chosenTrue = targetLane === 0;
+      const isCorrect = chosenTrue === q.answer;
+      const hitX = getLaneCenterX(targetLane);
+
+      if (isCorrect) {
+        correctCount++;
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        const pts = 100 + streak * 25;
+        score += pts;
+        spawnParticles(hitX, playerY, "#fde047", 26);
+        spawnFloatingText(hitX, playerY - 30, `+${pts} ✓`, "#6ee7b7");
+        playSound("correct");
+      } else {
+        streak = 0;
+        lives--;
+        spawnParticles(hitX, playerY, "#fb7185", 26);
+        spawnFloatingText(hitX, playerY - 30, "MISS! ✕", "#fda4af");
+        canvasWrapper.classList.remove("shake");
+        void canvasWrapper.offsetWidth;
+        canvasWrapper.classList.add("shake");
+        playSound("wrong");
+      }
+
+      updateHud();
+
+      if (lives <= 0) {
+        setTimeout(() => endGame(false), 450);
+        return;
+      }
+
+      currentIndex++;
+      if (currentIndex >= activeQuestions.length) {
+        setTimeout(() => endGame(true), 450);
+      } else {
+        gateY = -120;
+        gateSpeed = Math.min(1.05, 0.62 + currentIndex * 0.025);
+        gateResolved = false;
+        loadQuestionHUD();
+      }
+    }
+
+    function drawBackground() {
+      // Vibrant colorful highway gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, "#1e1b4b");
+      grad.addColorStop(0.5, "#3b0764");
+      grad.addColorStop(1, "#500724");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Soft colored lane glows
+      ctx.fillStyle = "rgba(52, 211, 153, 0.10)";
+      ctx.fillRect(width * 0.05, 0, width * 0.44, height);
+      ctx.fillStyle = "rgba(251, 113, 133, 0.10)";
+      ctx.fillRect(width * 0.51, 0, width * 0.44, height);
+
+      // Scrolling center divider dashes
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([28, 22]);
+      ctx.lineDashOffset = -roadOffset;
+      ctx.beginPath();
+      ctx.moveTo(width / 2, 0);
+      ctx.lineTo(width / 2, height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Side neon rails
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.04, 0);
+      ctx.lineTo(width * 0.04, height);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.moveTo(width * 0.96, 0);
+      ctx.lineTo(width * 0.96, height);
+      ctx.stroke();
+    }
+
+    function drawGates() {
+      const gateW = width * 0.4;
+      const gateH = 58;
+      const leftX = width * 0.07;
+      const rightX = width * 0.53;
+
+      // TRUE Gate (Left)
+      ctx.save();
+      const tGrad = ctx.createLinearGradient(leftX, gateY, leftX, gateY + gateH);
+      tGrad.addColorStop(0, "#34d399");
+      tGrad.addColorStop(1, "#059669");
+      ctx.fillStyle = tGrad;
+      ctx.strokeStyle = "#ecfdf5";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(leftX, gateY, gateW, gateH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#022c22";
+      ctx.font = "900 19px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("TRUE", leftX + gateW / 2, gateY + gateH / 2);
+      ctx.restore();
+
+      // FALSE Gate (Right)
+      ctx.save();
+      const fGrad = ctx.createLinearGradient(rightX, gateY, rightX, gateY + gateH);
+      fGrad.addColorStop(0, "#fb7185");
+      fGrad.addColorStop(1, "#e11d48");
+      ctx.fillStyle = fGrad;
+      ctx.strokeStyle = "#fff1f2";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(rightX, gateY, gateW, gateH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 19px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("FALSE", rightX + gateW / 2, gateY + gateH / 2);
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const bob = Math.sin(roadOffset * 0.14) * 3;
+      const px = playerX;
+      const py = playerY + bob;
+
+      // Shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+      ctx.beginPath();
+      ctx.ellipse(px, playerY + 25, 24, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer glowing ring matching active lane
+      ctx.strokeStyle = targetLane === 0 ? "#6ee7b7" : "#fda4af";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(px, py, 27, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Player Avatar
+      const pGrad = ctx.createLinearGradient(px - 22, py - 22, px + 22, py + 22);
+      pGrad.addColorStop(0, "#fde047");
+      pGrad.addColorStop(1, "#f97316");
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.arc(px, py, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "23px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🏃", px, py + 1);
+    }
+
+    function drawEffects(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.12;
+        p.life -= dt * 1.8;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= dt * 55;
+        ft.life -= dt * 1.2;
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.font = "900 22px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawScene(dt = 0.016) {
+      drawBackground();
+      if (gameRunning && currentIndex < activeQuestions.length) {
+        drawGates();
+      }
+      drawPlayer();
+      drawEffects(dt);
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (gameRunning) {
+        // Generous reading time speed
+        const pixelsPerSec = height * 0.09 * gateSpeed;
+        roadOffset += pixelsPerSec * dt * 2.2;
+        if (!gateResolved) {
+          gateY += pixelsPerSec * dt;
+        }
+
+        const desiredX = getLaneCenterX(targetLane);
+        playerX += (desiredX - playerX) * Math.min(1, dt * 16);
+
+        if (!gateResolved && gateY + 58 >= playerY - 12) {
+          resolveGateCollision();
+        }
+      }
+
+      drawScene(dt);
+      if (gameRunning) {
+        animFrameId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    // Events
+    restartBtn.addEventListener("click", () => startExam(selectedExamKey));
+    backToMenuBtn.addEventListener("click", showMenu);
+    menuBtn.addEventListener("click", showMenu);
+    moveLeftBtn.addEventListener("click", () => setLane(0));
+    moveRightBtn.addEventListener("click", () => setLane(1));
+
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") setLane(0);
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") setLane(1);
+    });
+
+    let touchStartX = null;
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (touchStartX === null) return;
+      const touchEndX = e.changedTouches[0].clientX;
+      const diff = touchEndX - touchStartX;
+      if (Math.abs(diff) > 25) {
+        setLane(diff < 0 ? 0 : 1);
+      } else {
+        const rect = canvas.getBoundingClientRect();
+        const tapX = touchEndX - rect.left;
+        setLane(tapX < rect.width / 2 ? 0 : 1);
+      }
+      touchStartX = null;
+    }, { passive: true });
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      setLane(e.clientX - rect.left < rect.width / 2 ? 0 : 1);
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    window.onload = () => {
+      renderExamMenu();
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
